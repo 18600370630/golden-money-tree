@@ -5,7 +5,7 @@ const hint = document.querySelector('#play-hint');
 const count = document.querySelector('#count');
 const blessing = document.querySelector('#blessing');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const shakeDuration = 760;
+const shakeDuration = 1300;
 const wishes = [
   ['财源广进', '愿你所求皆如愿，所行皆坦途。'],
   ['岁岁有余', '愿时光常温柔，每一年都有新的收获。'],
