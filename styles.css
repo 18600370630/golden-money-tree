@@ -32,8 +32,8 @@ a { color: inherit; text-decoration: none; }
 .primary:active { transform: translateY(0); }
 
 .display { width: min(100%, 940px); min-width: 0; position: relative; padding-bottom: 10px; }
-.stage { position: relative; height: clamp(255px, calc(100svh - 153px), 765px); isolation: isolate; }
-.halo { position: absolute; left: 50%; top: 45%; width: min(74%, 69svh, 600px); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; border: 1px solid #caa16955; background: radial-gradient(circle at 47% 41%, #fff8e2 4%, #fff1c6c9 49%, #e9b96a1c 72%); box-shadow: 0 0 70px #ffd88b22; pointer-events: none; }
+.stage { position: relative; height: clamp(255px, calc(100vh - 153px), 765px); height: clamp(255px, calc(100svh - 153px), 765px); isolation: isolate; }
+.halo { position: absolute; left: 50%; top: 45%; width: min(74%, 69vh, 600px); width: min(74%, 69svh, 600px); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; border: 1px solid #caa16955; background: radial-gradient(circle at 47% 41%, #fff8e2 4%, #fff1c6c9 49%, #e9b96a1c 72%); box-shadow: 0 0 70px #ffd88b22; pointer-events: none; }
 .halo::before, .halo::after { content: ""; position: absolute; border: 1px solid #c19d6742; border-radius: 50%; inset: 11px; }
 .halo::after { inset: -12px; border-style: dashed; border-color: #b9824540; }
 .glints { position: absolute; inset: 0; pointer-events: none; color: #b88036; }
@@ -105,8 +105,8 @@ dialog[open] { animation: reveal .23s ease-out both; }
   .collection { padding: 6px 9px; gap: 7px; font-size: 12px; }
   .hero.frame { width: calc(100% - 14px); }
   .display { padding-bottom: 5px; }
-  .stage { height: clamp(268px, min(123vw, calc(100svh - 151px)), 572px); }
-  .halo { width: min(83%, 59svh); }
+  .stage { height: clamp(268px, min(123vw, calc(100vh - 151px)), 572px); height: clamp(268px, min(123vw, calc(100svh - 151px)), 572px); }
+  .halo { width: min(83%, 59vh); width: min(83%, 59svh); }
   .halo::after { inset: -7px; }
   .play-hint { min-height: 33px; font-size: 14px; }
   .stage-caption { display: none; }
