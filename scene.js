@@ -1,4 +1,4 @@
-function createGoldenScene(viewport, reducedMotion, onFrame, onEffect) {
+function createGoldenScene(viewport, reducedMotion, shakeDuration, onFrame, onEffect) {
   const T = THREE;
   const V = (x, y, z) => new T.Vector3(x, y, z);
   const TAU = Math.PI * 2;
@@ -354,8 +354,7 @@ function createGoldenScene(viewport, reducedMotion, onFrame, onEffect) {
   });
 
   const fallen = new Set();
-  const shakeFade = 0.98;
-  const releaseDelay = 0.19;
+  const releaseDelay = shakeDuration / 1000;
   const gravity = 15.5;
   const lift = 0.26;
   const firstBounce = 0.29;
@@ -414,6 +413,7 @@ function createGoldenScene(viewport, reducedMotion, onFrame, onEffect) {
     mesh.scale.copy(pendant.ingot.scale);
     mesh.visible = true;
     pendant.ingot.visible = false;
+    item.released = true;
     onEffect('release', project(item.start));
   }
 
@@ -471,8 +471,8 @@ function createGoldenScene(viewport, reducedMotion, onFrame, onEffect) {
   renderer.setAnimationLoop((timestamp) => {
     const now = timestamp / 1000;
     const sinceShake = now - shakeStart;
-    const energy = Math.max(1 - sinceShake / shakeFade, 0);
-    const shaking = energy > 0 && !reducedMotion.matches;
+    const shakeProgress = T.MathUtils.clamp(sinceShake / releaseDelay, 0, 1);
+    const shaking = shakeProgress < 1 && !reducedMotion.matches;
     const turning = Math.abs(rotation - renderedRotation) > 0.0005;
     const dropping = Array.from(fallen).some((item) => !item.done);
     if (!dirty && !shaking && !stillShaking && !turning && !dropping) return;
@@ -480,10 +480,13 @@ function createGoldenScene(viewport, reducedMotion, onFrame, onEffect) {
     stillShaking = shaking;
     renderedRotation += (rotation - renderedRotation) * (reducedMotion.matches ? 1 : 0.19);
     tree.rotation.y = renderedRotation;
-    trunk.rotation.z = reducedMotion.matches ? 0 : Math.sin(sinceShake * 19) * energy ** 2 * 0.065;
+    const phase = shakeProgress * TAU * 2;
+    const strength = shaking ? (1 - shakeProgress) ** 1.2 : 0;
+    const pendantSway = strength * Math.sin(shakeProgress * Math.PI);
+    trunk.rotation.z = Math.sin(phase) * strength * 0.135;
     for (const { joint, index } of pendants) {
-      joint.rotation.z = shaking ? Math.sin(sinceShake * 17 + index * 0.36) * energy * 0.25 : 0;
-      joint.rotation.x = shaking ? Math.cos(sinceShake * 15 + index) * energy * 0.08 : 0;
+      joint.rotation.z = Math.sin(phase - index * 0.28) * pendantSway * 0.39;
+      joint.rotation.x = Math.cos(phase - index * 0.20) * pendantSway * 0.15;
     }
 
     for (const item of fallen) {

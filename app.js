@@ -5,6 +5,7 @@ const hint = document.querySelector('#play-hint');
 const count = document.querySelector('#count');
 const blessing = document.querySelector('#blessing');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const shakeDuration = 760;
 const wishes = [
   ['财源广进', '愿你所求皆如愿，所行皆坦途。'],
   ['岁岁有余', '愿时光常温柔，每一年都有新的收获。'],
@@ -33,9 +34,12 @@ try {
 count.textContent = collected;
 
 function refreshHint() {
+  const pending = slots.find((item) => item && !item.done);
   const ready = slots.some((item) => item?.done);
-  const falling = slots.some((item) => item && !item.done);
-  hint.textContent = ready ? '点地上的元宝，收下祝福' : falling ? '金元宝正在落下…' : '点一下树，摇落元宝';
+  const text = pending
+    ? (pending.released ? '金元宝正在落下…' : '金枝摇动中…')
+    : (ready ? '点地上的元宝，收下祝福' : '点一下树，摇落元宝');
+  if (hint.textContent !== text) hint.textContent = text;
 }
 
 function playEffect(name, { x, y }) {
@@ -57,6 +61,7 @@ function playEffect(name, { x, y }) {
 }
 
 function updatePickups() {
+  refreshHint();
   for (const item of slots) {
     if (!item?.done) continue;
     if (!item.button) {
@@ -67,7 +72,6 @@ function updatePickups() {
       button.addEventListener('click', () => collect(item));
       pickups.append(button);
       item.button = button;
-      refreshHint();
     }
     const position = scene.getPickup(item);
     const placement = `${position.x.toFixed(2)}|${position.y.toFixed(2)}|${position.scale.toFixed(2)}`;
@@ -119,6 +123,7 @@ function collect(item) {
 function createFallbackScene() {
   viewport.querySelector('canvas')?.remove();
   viewport.classList.add('fallback');
+  viewport.style.setProperty('--shake-time', `${shakeDuration}ms`);
   document.querySelector('#rotation-tip').hidden = true;
   const offsets = [0.49, 0.35, 0.63, 0.21, 0.77];
   function position(slot) {
@@ -139,18 +144,22 @@ function createFallbackScene() {
       coin.style.left = `${target.x}px`;
       coin.style.top = `${target.y}px`;
       viewport.append(coin);
-      const item = { slot, coin, done: false };
+      const item = { slot, coin, released: !animate, done: false };
       if (animate) {
         viewport.classList.add('shaking');
-        setTimeout(() => viewport.classList.remove('shaking'), 790);
-        setTimeout(() => playEffect('release', { x: target.x + 22, y: target.y - height }), 190);
-        setTimeout(() => playEffect('landing', target), 990);
+        setTimeout(() => {
+          viewport.classList.remove('shaking');
+          item.released = true;
+          refreshHint();
+          playEffect('release', { x: target.x + 22, y: target.y - height });
+        }, shakeDuration);
+        setTimeout(() => playEffect('landing', target), shakeDuration + 800);
       }
       setTimeout(() => {
         item.done = true;
         coin.classList.remove('falling');
         updatePickups();
-      }, animate ? 1510 : 0);
+      }, animate ? shakeDuration + 1320 : 0);
       return item;
     },
     getPickup({ slot, coin }) {
@@ -164,7 +173,7 @@ function createFallbackScene() {
 }
 
 try {
-  scene = createGoldenScene(viewport, reducedMotion, updatePickups, playEffect);
+  scene = createGoldenScene(viewport, reducedMotion, shakeDuration, updatePickups, playEffect);
   viewport.dataset.engine = 'webgl';
 } catch (error) {
   console.info('正在使用摇钱树的兼容模式。', error.message);

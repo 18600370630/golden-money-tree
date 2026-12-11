@@ -50,8 +50,8 @@ a { color: inherit; text-decoration: none; }
 .viewport canvas { display: block; width: 100%; height: 100%; }
 .viewport.fallback { cursor: pointer; }
 .viewport.fallback::before { content: ""; position: absolute; inset: 2% 0 7%; background: url("assets/tree.webp") center / contain no-repeat; pointer-events: none; transform-origin: 50% 85%; }
-.viewport.fallback.shaking::before { animation: tree-shake .78s ease-out; }
-@keyframes tree-shake { 15% { transform: rotate(1.7deg); } 40% { transform: rotate(-1.1deg); } 62% { transform: rotate(.6deg); } 83% { transform: rotate(-.32deg); } }
+.viewport.fallback.shaking::before { animation: tree-shake var(--shake-time) ease-in-out; }
+@keyframes tree-shake { 13% { transform: rotate(6.5deg); } 38% { transform: rotate(-4.7deg); } 63% { transform: rotate(2.7deg); } 87% { transform: rotate(-.85deg); } }
 .pickups, .effects { pointer-events: none; }
 .pickup { pointer-events: auto; position: absolute; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 50%; transform: translate(-50%, -50%); background: transparent; }
 .pickup::before { position: absolute; content: ""; inset: 12% 2%; border: 1px solid #c4903ac9; border-radius: 50%; box-shadow: 0 0 17px #f5b53c87; animation: pickup-glow 1.5s 3 alternate ease-in-out; }
@@ -65,7 +65,7 @@ a { color: inherit; text-decoration: none; }
 @keyframes ripple { from { transform: scale(.28); opacity: .85; } to { transform: scale(1.55); opacity: 0; } }
 .fallback-ingot { position: absolute; width: 39px; height: 22px; border-radius: 36% 36% 48% 48% / 45% 45% 80% 80%; background: linear-gradient(#ffe58f, #ecb746 51%, #ad5d12 90%); box-shadow: inset 0 2px 2px #fff1b5, 0 6px 9px #814c2440; transform: translate(-50%, -50%); pointer-events: none; }
 .fallback-ingot::before { content: ""; position: absolute; width: 48%; height: 74%; left: 26%; top: -26%; border-radius: 50%; background: linear-gradient(#fff1a9, #e3aa37); box-shadow: inset 0 1px 2px #fff5c6; }
-.fallback-ingot.falling { animation: fall 1.32s .19s both; }
+.fallback-ingot.falling { animation: fall 1.32s var(--shake-time) both; }
 @keyframes fall {
   0% { opacity: 0; transform: translate(calc(-50% + 22px), calc(-50% - var(--drop-height))) rotate(-21deg); animation-timing-function: cubic-bezier(.6,0,.83,.48); }
   13% { opacity: 1; }
