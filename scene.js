@@ -275,35 +275,58 @@ function createGoldenScene(viewport, reducedMotion, shakeDuration, onFrame, onEf
   }
   const leafGeometry = new T.BufferGeometry();
   leafGeometry.setAttribute('position', new T.Float32BufferAttribute(leafVertices, 3));
+  const leafUVs = [];
+  for (let i = 0; i < leafVertices.length; i += 3) leafUVs.push(leafVertices[i] + 0.5, leafVertices[i + 1]);
+  leafGeometry.setAttribute('uv', new T.Float32BufferAttribute(leafUVs, 2));
   leafGeometry.setIndex(leafIndices);
   leafGeometry.computeVertexNormals();
+
+  const leafCanvas = document.createElement('canvas');
+  leafCanvas.width = leafCanvas.height = 128;
+  const leafInk = leafCanvas.getContext('2d');
+  leafInk.fillStyle = '#fff';
+  leafInk.fillRect(0, 0, 128, 128);
+  leafInk.strokeStyle = 'rgba(122, 77, 27, .32)';
+  leafInk.lineWidth = 1.25;
+  for (const [tipX, tipY] of [[-0.33, 0.68], [-0.18, 0.80], [0.10, 0.79], [0.31, 0.70]]) {
+    leafInk.beginPath();
+    leafInk.moveTo(64, 128 * 0.93);
+    for (let segment = 1; segment <= 8; segment++) {
+      const t = segment / 8;
+      leafInk.lineTo(128 * (0.5 + tipX * t ** 1.17), 128 * (0.93 - (tipY - 0.07) * t));
+    }
+    leafInk.stroke();
+  }
+  const leafMap = new T.CanvasTexture(leafCanvas);
+  leafMap.colorSpace = T.SRGBColorSpace;
   const foliageMaterial = gold(0xffffff, 0.31, 0.83);
   foliageMaterial.side = T.DoubleSide;
+  foliageMaterial.map = leafMap;
   const leaves = new T.InstancedMesh(leafGeometry, foliageMaterial, leafPoses.length);
+  leaves.instanceMatrix.setUsage(T.DynamicDrawUsage);
   const colors = [0xf6b735, 0xffcc52, 0xd89322, 0xf3ac27, 0xffd36b, 0xeaa332];
-  const veinVertices = [];
-  leafPoses.forEach(({ point, tilt, pitch, yaw, size }, index) => {
-    pose.position.copy(point);
-    pose.rotation.set(pitch, yaw, tilt);
-    pose.scale.setScalar(size);
-    pose.updateMatrix();
-    leaves.setMatrixAt(index, pose.matrix);
+  leafPoses.forEach((leaf, index) => {
+    leaf.delay = 0.03 + Math.abs(leaf.point.x) * 0.042 + (1 - Math.min(leaf.point.y / 6.4, 1)) * 0.08;
     leaves.setColorAt(index, new T.Color(colors[Math.floor(random() * colors.length)]));
-    for (const [tipX, tipY] of [[-0.33, 0.68], [-0.18, 0.80], [0.10, 0.79], [0.31, 0.70]]) {
-      for (let segment = 0; segment < 4; segment++) {
-        for (const t of [segment / 4, (segment + 1) / 4]) {
-          const x = tipX * t ** 1.17;
-          const y = 0.07 + (tipY - 0.07) * t;
-          const p = V(x, y, leafSurface(x, y) + 0.008).applyMatrix4(pose.matrix);
-          veinVertices.push(p.x, p.y, p.z);
-        }
-      }
-    }
   });
+
+  function flutterLeaves(progress, gentle) {
+    leafPoses.forEach(({ point, tilt, pitch, yaw, size, delay }, index) => {
+      const local = T.MathUtils.clamp((progress - delay) / (1 - delay), 0, 1);
+      const strength = Math.sin(Math.PI * local) ** 0.72 * (1 - local * 0.48) * (gentle ? 0.87 : 1);
+      const phase = local * TAU * (gentle ? 1.85 : 3.1) + index % 7 * 0.27;
+      const flutter = Math.sin(phase) * strength;
+      const fan = Math.cos(phase * 0.72 - point.z * 0.4) * strength;
+      pose.position.copy(point);
+      pose.rotation.set(pitch + flutter * 1.05, yaw + fan * 0.91, tilt + flutter * 0.50);
+      pose.scale.setScalar(size);
+      pose.updateMatrix();
+      leaves.setMatrixAt(index, pose.matrix);
+    });
+    leaves.instanceMatrix.needsUpdate = true;
+  }
+  flutterLeaves(0, false);
   trunk.add(leaves);
-  const veinGeometry = new T.BufferGeometry();
-  veinGeometry.setAttribute('position', new T.Float32BufferAttribute(veinVertices, 3));
-  trunk.add(new T.LineSegments(veinGeometry, new T.LineBasicMaterial({ color: 0xa36623, transparent: true, opacity: 0.34 })));
 
   const vesselVertices = [];
   const vesselIndices = [];
@@ -400,7 +423,7 @@ function createGoldenScene(viewport, reducedMotion, shakeDuration, onFrame, onEf
     height = viewport.clientHeight;
     if (!width || !height) return;
     const aspect = width / height;
-    const vertical = Math.max(7.95, 8.15 / aspect);
+    const vertical = Math.max(7.95, 8.60 / aspect);
     camera.top = vertical / 2;
     camera.bottom = -camera.top;
     camera.right = camera.top * aspect;
@@ -444,15 +467,15 @@ function createGoldenScene(viewport, reducedMotion, shakeDuration, onFrame, onEf
     onEffect('release', project(item.start));
   }
 
-  function advanceDrop(item, now) {
+  function advanceDrop(item, now, gentle) {
     const age = now - item.time;
-    if (age < releaseDelay && !reducedMotion.matches) return;
+    if (age < releaseDelay) return;
     if (!item.start) release(item);
     const { mesh, start, target, initialRotation, floorRotation, airTime, side } = item;
     const flight = age - releaseDelay;
     const grounded = flight - airTime;
-    const duration = firstBounce + secondBounce + settleTime;
-    if (grounded >= duration || reducedMotion.matches) {
+    const duration = gentle ? 0 : firstBounce + secondBounce + settleTime;
+    if (grounded >= duration) {
       mesh.position.copy(target);
       mesh.quaternion.copy(floorRotation);
       item.done = true;
@@ -461,14 +484,16 @@ function createGoldenScene(viewport, reducedMotion, shakeDuration, onFrame, onEf
 
     const progress = T.MathUtils.clamp(flight / airTime, 0, 1);
     const slide = 1 - (1 - T.MathUtils.clamp(grounded / (firstBounce + secondBounce), 0, 1)) ** 2;
-    mesh.position.lerpVectors(start, target, progress * 0.94 + slide * 0.06);
+    mesh.position.lerpVectors(start, target, gentle ? progress : progress * 0.94 + slide * 0.06);
     if (grounded < 0) {
       mesh.position.y = start.y + lift * flight - 0.5 * gravity * flight ** 2;
-      mesh.position.x += side * Math.sin(Math.PI * progress) * 0.17;
-      const arc = Math.sin(Math.PI * progress);
       mesh.quaternion.slerpQuaternions(initialRotation, floorRotation, progress);
-      tumble.set(side * TAU * progress, side * 0.45 * arc, -side * 0.34 * arc, 'YXZ');
-      mesh.quaternion.multiply(spin.setFromEuler(tumble));
+      if (!gentle) {
+        const arc = Math.sin(Math.PI * progress);
+        mesh.position.x += side * arc * 0.17;
+        tumble.set(side * TAU * progress, side * 0.45 * arc, -side * 0.34 * arc, 'YXZ');
+        mesh.quaternion.multiply(spin.setFromEuler(tumble));
+      }
       return;
     }
 
@@ -498,33 +523,38 @@ function createGoldenScene(viewport, reducedMotion, shakeDuration, onFrame, onEf
   renderer.setAnimationLoop((timestamp) => {
     const now = timestamp / 1000;
     const sinceShake = now - shakeStart;
+    const gentle = reducedMotion.matches;
     const shakeProgress = T.MathUtils.clamp(sinceShake / releaseDelay, 0, 1);
-    const shaking = shakeProgress < 1 && !reducedMotion.matches;
+    const shaking = shakeProgress < 1;
     const turning = Math.abs(rotation - renderedRotation) > 0.0005;
     const dropping = Array.from(fallen).some((item) => !item.done);
     if (!dirty && !shaking && !stillShaking && !turning && !dropping) return;
-    const moveRoots = shaking || stillShaking;
+    const updateShakePose = shaking || stillShaking;
     dirty = false;
     stillShaking = shaking;
-    renderedRotation += (rotation - renderedRotation) * (reducedMotion.matches ? 1 : 0.19);
+    renderedRotation += (rotation - renderedRotation) * (gentle ? 1 : 0.19);
     tree.rotation.y = renderedRotation;
-    const phase = shakeProgress * TAU * 2.5;
-    const strength = shaking ? (1 - shakeProgress) ** 0.85 : 0;
+    const phase = shakeProgress * TAU * (gentle ? 1 : 2.5);
+    const envelope = Math.sin(shakeProgress * Math.PI);
+    const strength = shaking ? (gentle ? envelope ** 0.75 : (1 - shakeProgress) ** 0.85) : 0;
     const pull = Math.sin(phase) * strength;
-    const pendantSway = strength * Math.sin(shakeProgress * Math.PI);
+    const pendantSway = strength * envelope * (gentle ? 0.55 : 1);
     const twist = Math.sin(phase - 0.55) * pendantSway;
     oppositeHeading.copy(tree.quaternion).invert();
-    trunk.position.set(0.28 * pull, roots.position.y, 0.10 * twist).applyQuaternion(oppositeHeading);
-    shakeTilt.set(0.055 * twist, 0.19 * twist, -0.106 * pull);
+    trunk.position.set(0.10 * pull, roots.position.y, 0.035 * twist).applyQuaternion(oppositeHeading);
+    shakeTilt.set(0.025 * twist, 0.066 * twist, -0.043 * pull);
     trunk.quaternion.setFromEuler(shakeTilt).premultiply(oppositeHeading).multiply(tree.quaternion);
-    if (moveRoots) bendRoots();
+    if (updateShakePose) {
+      bendRoots();
+      flutterLeaves(shakeProgress, gentle);
+    }
     for (const { joint, index } of pendants) {
       joint.rotation.z = -Math.sin(phase - 0.74 - index * 0.08) * pendantSway * 0.48;
       joint.rotation.x = Math.cos(phase - 0.74 - index * 0.08) * pendantSway * 0.20;
     }
 
     for (const item of fallen) {
-      if (!item.done) advanceDrop(item, now);
+      if (!item.done) advanceDrop(item, now, gentle);
     }
 
     onFrame();

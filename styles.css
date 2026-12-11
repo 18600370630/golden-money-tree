@@ -49,14 +49,13 @@ a { color: inherit; text-decoration: none; }
 .viewport:active { cursor: grabbing; }
 .viewport canvas { display: block; width: 100%; height: 100%; }
 .viewport.fallback { cursor: pointer; overflow: hidden; }
-.viewport.fallback::before { content: ""; position: absolute; inset: 2% 0 7%; background: url("assets/tree.webp") center / contain no-repeat; pointer-events: none; transform-origin: 50% 85%; }
-.viewport.fallback.shaking::before { animation: tree-shake var(--shake-time) ease-in-out; }
+.fallback-tree { position: absolute; top: 47.5%; left: 50%; width: var(--tree-size); height: var(--tree-size); margin: calc(var(--tree-size) * -.5) 0 0 calc(var(--tree-size) * -.5); background: url("assets/tree.webp?v=leaves-in-motion") center / 100% 100% no-repeat; pointer-events: none; transform-origin: 50% 85%; }
+.viewport.fallback.shaking .fallback-tree { animation: tree-shake var(--shake-time) ease-in-out; }
+.viewport.fallback.has-leaf-frames.shaking .fallback-tree { background-image: url("assets/tree-shake.webp?v=leaves-in-motion"); background-size: 1500% 100%; animation: leaf-frames var(--shake-time) steps(14, end) both; }
+@keyframes leaf-frames { from { background-position: left center; } to { background-position: right center; } }
 @keyframes tree-shake {
-  10% { transform: translateX(3.3%) rotate(5.6deg); }
-  30% { transform: translateX(-2.8%) rotate(-4.9deg); }
-  50% { transform: translateX(2.1%) rotate(3.8deg); }
-  70% { transform: translateX(-1.5%) rotate(-2.7deg); }
-  90% { transform: translateX(.7%) rotate(1.2deg); }
+  25% { transform: translateX(1.6%) rotate(2.4deg); }
+  75% { transform: translateX(-1.6%) rotate(-2.4deg); }
 }
 .pickups, .effects { pointer-events: none; }
 .pickup { pointer-events: auto; position: absolute; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 50%; transform: translate(-50%, -50%); background: transparent; }
@@ -71,7 +70,7 @@ a { color: inherit; text-decoration: none; }
 @keyframes ripple { from { transform: scale(.28); opacity: .85; } to { transform: scale(1.55); opacity: 0; } }
 .fallback-ingot { position: absolute; width: 39px; height: 22px; border-radius: 36% 36% 48% 48% / 45% 45% 80% 80%; background: linear-gradient(#ffe58f, #ecb746 51%, #ad5d12 90%); box-shadow: inset 0 2px 2px #fff1b5, 0 6px 9px #814c2440; transform: translate(-50%, -50%); pointer-events: none; }
 .fallback-ingot::before { content: ""; position: absolute; width: 48%; height: 74%; left: 26%; top: -26%; border-radius: 50%; background: linear-gradient(#fff1a9, #e3aa37); box-shadow: inset 0 1px 2px #fff5c6; }
-.fallback-ingot.falling { animation: fall 1.32s var(--shake-time) both; }
+.fallback-ingot.falling { animation: fall var(--fall-time) var(--shake-time) both; }
 @keyframes fall {
   0% { opacity: 0; transform: translate(calc(-50% + 22px), calc(-50% - var(--drop-height))) rotate(-21deg); animation-timing-function: cubic-bezier(.6,0,.83,.48); }
   13% { opacity: 1; }
@@ -120,4 +119,11 @@ dialog[open] { animation: reveal .23s ease-out both; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+  .viewport.fallback.shaking .fallback-tree { animation-duration: var(--shake-time) !important; }
+  .fallback-ingot.falling { animation-name: gentle-fall; animation-duration: var(--fall-time) !important; }
+}
+@keyframes gentle-fall {
+  from { opacity: 0; transform: translate(-50%, calc(-50% - var(--drop-height))); animation-timing-function: ease-in; }
+  15% { opacity: 1; }
+  to { transform: translate(-50%, -50%); }
 }

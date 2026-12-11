@@ -37,7 +37,7 @@ function refreshHint() {
   const pending = slots.find((item) => item && !item.done);
   const ready = slots.some((item) => item?.done);
   const text = pending
-    ? (pending.released ? '金元宝正在落下…' : '金枝摇动中…')
+    ? (pending.released ? '金元宝正在落下…' : '金叶摇动中…')
     : (ready ? '点地上的元宝，收下祝福' : '点一下树，摇落元宝');
   if (hint.textContent !== text) hint.textContent = text;
 }
@@ -125,41 +125,50 @@ function createFallbackScene() {
   viewport.classList.add('fallback');
   viewport.style.setProperty('--shake-time', `${shakeDuration}ms`);
   document.querySelector('#rotation-tip').hidden = true;
+  const art = document.createElement('span');
+  art.className = 'fallback-tree';
+  viewport.prepend(art);
+  const frames = new Image();
+  frames.addEventListener('load', () => viewport.classList.add('has-leaf-frames'), { once: true });
+  frames.src = 'assets/tree-shake.webp?v=leaves-in-motion';
   const offsets = [0.49, 0.35, 0.63, 0.21, 0.77];
+  const treeHeight = () => Math.min(viewport.clientHeight * 0.91, viewport.clientWidth);
   function position(slot) {
-    const treeHeight = Math.min(viewport.clientHeight * .91, viewport.clientWidth * 1.01);
-    return { x: viewport.clientWidth * offsets[slot], y: viewport.clientHeight * .475 + treeHeight * .43, scale: 39 };
+    return { x: viewport.clientWidth * offsets[slot], y: viewport.clientHeight * .475 + treeHeight() * .43, scale: 39 };
   }
-  new ResizeObserver(updatePickups).observe(viewport);
+  new ResizeObserver(() => {
+    art.style.setProperty('--tree-size', `${treeHeight()}px`);
+    updatePickups();
+  }).observe(viewport);
   return {
     checkTree: () => true,
     rotate() {},
     drop(slot) {
       const coin = document.createElement('span');
-      const animate = !reducedMotion.matches;
+      const gentle = reducedMotion.matches;
+      const fallDuration = gentle ? 660 : 1320;
       const target = position(slot);
       const height = Math.min(viewport.clientWidth * .51, viewport.clientHeight * .52);
-      coin.className = animate ? 'fallback-ingot falling' : 'fallback-ingot';
+      coin.className = 'fallback-ingot falling';
       coin.style.setProperty('--drop-height', `${height}px`);
+      coin.style.setProperty('--fall-time', `${fallDuration}ms`);
       coin.style.left = `${target.x}px`;
       coin.style.top = `${target.y}px`;
       viewport.append(coin);
-      const item = { slot, coin, released: !animate, done: false };
-      if (animate) {
-        viewport.classList.add('shaking');
-        setTimeout(() => {
-          viewport.classList.remove('shaking');
-          item.released = true;
-          refreshHint();
-          playEffect('release', { x: target.x + 22, y: target.y - height });
-        }, shakeDuration);
-        setTimeout(() => playEffect('landing', target), shakeDuration + 800);
-      }
+      const item = { slot, coin, released: false, done: false };
+      viewport.classList.add('shaking');
+      setTimeout(() => {
+        viewport.classList.remove('shaking');
+        item.released = true;
+        refreshHint();
+        playEffect('release', { x: target.x + 22, y: target.y - height });
+      }, shakeDuration);
+      if (!gentle) setTimeout(() => playEffect('landing', target), shakeDuration + 800);
       setTimeout(() => {
         item.done = true;
         coin.classList.remove('falling');
         updatePickups();
-      }, animate ? shakeDuration + 1320 : 0);
+      }, shakeDuration + fallDuration);
       return item;
     },
     getPickup({ slot, coin }) {
