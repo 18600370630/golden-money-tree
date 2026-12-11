@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fbf4e5">
+  <meta name="description" content="轻点 3D 摇钱树，摇落一枚金元宝，再点元宝收下一句祝福。">
+  <title>摇钱树 · 金枝纳福</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="assets/three.js"></script>
+  <script defer src="scene.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="landscape" aria-hidden="true"></div>
+  <header class="site-header frame">
+    <div class="collection"><span class="coin" aria-hidden="true"></span><span>已拾元宝</span><strong id="count">0</strong></div>
+  </header>
+  <main class="hero frame">
+    <section class="display" aria-label="摇钱树">
+      <div id="stage" class="stage">
+        <div class="halo" aria-hidden="true"></div>
+        <div class="glints" aria-hidden="true"><i>✦</i><i>✧</i><i>✦</i><i>✧</i><i>✦</i><i>✧</i></div>
+        <div id="viewport" class="viewport" role="button" tabindex="0" aria-label="摇一摇金色摇钱树"></div>
+        <div id="effects" class="effects" aria-hidden="true"></div>
+        <div id="pickups" class="pickups"></div>
+      </div>
+      <p class="play-hint" id="play-hint" role="status">点一下树，摇落元宝</p>
+      <div class="stage-caption" id="rotation-tip"><i aria-hidden="true"></i>拖动旋转</div>
+    </section>
+  </main>
+
+  <footer class="site-footer frame">
+    <a href="https://www.clevelandart.org/art/1933.220" target="_blank" rel="noopener">背景取自米友仁《云山图》<span aria-hidden="true">↗</span></a>
+  </footer>
+
+  <dialog id="blessing" aria-labelledby="wish-title" aria-describedby="wish-text">
+    <div class="wish-card">
+      <button id="close-wish" class="close-wish" type="button" aria-label="关闭祝福">×</button>
+      <div class="wish-medallion" aria-hidden="true"><span class="seal">福</span></div>
+      <p class="wish-caption" id="wish-caption"></p>
+      <h2 id="wish-title"></h2>
+      <p id="wish-text" class="wish-text"></p>
+      <button id="accept" class="primary" type="button" autofocus>收下祝福 <span aria-hidden="true">✦</span></button>
+    </div>
+  </dialog>
+</body>
+</html>
