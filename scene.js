@@ -60,8 +60,9 @@ function createGoldenScene(viewport, reducedMotion, shakeDuration, onFrame, onEf
   const darkLacquer = new T.MeshStandardMaterial({ color: 0x3b1714, metalness: 0.40, roughness: 0.34 });
   const tree = new T.Group();
   const trunk = new T.Group();
-  trunk.position.y = 0.42;
-  tree.add(trunk);
+  const roots = new T.Group();
+  roots.position.y = trunk.position.y = 0.42;
+  tree.add(roots, trunk);
   scene.add(tree);
   let seed = 61603;
   function random() {
@@ -124,7 +125,7 @@ function createGoldenScene(viewport, reducedMotion, shakeDuration, onFrame, onEf
     scene.add(ring);
   }
 
-  function makeBranch(points, startRadius, endRadius, material, barkTexture = false) {
+  function makeBranch(points, startRadius, endRadius, material, barkTexture = false, group = trunk) {
     const path = new T.CatmullRomCurve3(points);
     const length = points.length * 5;
     const sides = barkTexture ? 15 : 8;
@@ -151,7 +152,7 @@ function createGoldenScene(viewport, reducedMotion, shakeDuration, onFrame, onEf
     geometry.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
-    trunk.add(new T.Mesh(geometry, material));
+    group.add(new T.Mesh(geometry, material));
     return path;
   }
 
@@ -166,8 +167,32 @@ function createGoldenScene(viewport, reducedMotion, shakeDuration, onFrame, onEf
     const direction = V(Math.cos(angle), 0, Math.sin(angle));
     const opening = trunkPath.getPoint(between(0.065, 0.17));
     const reach = between(0.80, 1.27);
-    const root = makeBranch([opening, direction.clone().multiplyScalar(reach * 0.38).add(V(-0.11, 0.19, 0.04)), direction.clone().multiplyScalar(reach * 0.73).add(V(0, 0.065, 0)), direction.clone().multiplyScalar(reach).add(V(0.02, 0.023, -0.06))], between(0.065, 0.145), 0.013, i % 3 === 0 ? branchGold : bark, true);
-    makeBranch([root.getPoint(0.49), root.getPoint(0.72).add(V(0.07, -0.022, 0.08)), root.getPoint(0.95).add(V(0.12, -0.01, 0.12))], 0.026, 0.004, fineGold);
+    const root = makeBranch([opening, direction.clone().multiplyScalar(reach * 0.38).add(V(-0.11, 0.19, 0.04)), direction.clone().multiplyScalar(reach * 0.73).add(V(0, 0.065, 0)), direction.clone().multiplyScalar(reach).add(V(0.02, 0.023, -0.06))], between(0.065, 0.145), 0.013, i % 3 === 0 ? branchGold : bark, true, roots);
+    makeBranch([root.getPoint(0.49), root.getPoint(0.72).add(V(0.07, -0.022, 0.08)), root.getPoint(0.95).add(V(0.12, -0.01, 0.12))], 0.026, 0.004, fineGold, false, roots);
+  }
+
+  const rootedGeometry = roots.children.map(({ geometry }) => {
+    const positions = geometry.getAttribute('position').setUsage(T.DynamicDrawUsage);
+    const rest = positions.array.slice();
+    const swayWeight = Float32Array.from({ length: positions.count }, (_, index) => T.MathUtils.smoothstep(rest[index * 3 + 1], 0.04, 0.31));
+    return { positions, rest, swayWeight };
+  });
+  const rootMotion = new T.Matrix4();
+  const restPoint = V(0, 0, 0);
+  const bentPoint = V(0, 0, 0);
+  function bendRoots() {
+    // The upper roots follow the trunk while their tips stay planted on the base.
+    trunk.updateMatrix();
+    rootMotion.copy(trunk.matrix);
+    rootMotion.elements[13] -= roots.position.y;
+    for (const { positions, rest, swayWeight } of rootedGeometry) {
+      for (let i = 0; i < positions.count; i++) {
+        restPoint.fromArray(rest, i * 3);
+        bentPoint.copy(restPoint).applyMatrix4(rootMotion).lerp(restPoint, 1 - swayWeight[i]);
+        positions.setXYZ(i, bentPoint.x, bentPoint.y, bentPoint.z);
+      }
+      positions.needsUpdate = true;
+    }
   }
 
   const leafPoses = [];
@@ -362,6 +387,8 @@ function createGoldenScene(viewport, reducedMotion, shakeDuration, onFrame, onEf
   const settleTime = 0.17;
   const tumble = new T.Euler(0, 0, 0, 'YXZ');
   const spin = new T.Quaternion();
+  const shakeTilt = new T.Euler(0, 0, 0, 'YXZ');
+  const oppositeHeading = new T.Quaternion();
   let shakeStart = -100;
   let rotation = -0.045;
   let renderedRotation = rotation;
@@ -373,7 +400,7 @@ function createGoldenScene(viewport, reducedMotion, shakeDuration, onFrame, onEf
     height = viewport.clientHeight;
     if (!width || !height) return;
     const aspect = width / height;
-    const vertical = Math.max(7.95, 7.35 / aspect);
+    const vertical = Math.max(7.95, 8.15 / aspect);
     camera.top = vertical / 2;
     camera.bottom = -camera.top;
     camera.right = camera.top * aspect;
@@ -476,17 +503,24 @@ function createGoldenScene(viewport, reducedMotion, shakeDuration, onFrame, onEf
     const turning = Math.abs(rotation - renderedRotation) > 0.0005;
     const dropping = Array.from(fallen).some((item) => !item.done);
     if (!dirty && !shaking && !stillShaking && !turning && !dropping) return;
+    const moveRoots = shaking || stillShaking;
     dirty = false;
     stillShaking = shaking;
     renderedRotation += (rotation - renderedRotation) * (reducedMotion.matches ? 1 : 0.19);
     tree.rotation.y = renderedRotation;
-    const phase = shakeProgress * TAU * 2;
-    const strength = shaking ? (1 - shakeProgress) ** 1.2 : 0;
+    const phase = shakeProgress * TAU * 2.5;
+    const strength = shaking ? (1 - shakeProgress) ** 0.85 : 0;
+    const pull = Math.sin(phase) * strength;
     const pendantSway = strength * Math.sin(shakeProgress * Math.PI);
-    trunk.rotation.z = Math.sin(phase) * strength * 0.135;
+    const twist = Math.sin(phase - 0.55) * pendantSway;
+    oppositeHeading.copy(tree.quaternion).invert();
+    trunk.position.set(0.28 * pull, roots.position.y, 0.10 * twist).applyQuaternion(oppositeHeading);
+    shakeTilt.set(0.055 * twist, 0.19 * twist, -0.106 * pull);
+    trunk.quaternion.setFromEuler(shakeTilt).premultiply(oppositeHeading).multiply(tree.quaternion);
+    if (moveRoots) bendRoots();
     for (const { joint, index } of pendants) {
-      joint.rotation.z = Math.sin(phase - index * 0.28) * pendantSway * 0.39;
-      joint.rotation.x = Math.cos(phase - index * 0.20) * pendantSway * 0.15;
+      joint.rotation.z = -Math.sin(phase - 0.74 - index * 0.08) * pendantSway * 0.48;
+      joint.rotation.x = Math.cos(phase - 0.74 - index * 0.08) * pendantSway * 0.20;
     }
 
     for (const item of fallen) {
